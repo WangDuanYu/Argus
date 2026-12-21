@@ -73,8 +73,9 @@
       "default": "Open default page"
     },
     "closeToTray": {
-      "title": "Keep in the system tray when closed",
-      "desc": "While hidden, history and rules keep working.",
+      "title": "Keep running in the background when closed",
+      "desc": "Closing the window leaves Argus in the background; the taskbar monitor, desktop monitor, history and rules keep working.",
+      "off": "Closing the window exits Argus; the taskbar monitor, desktop monitor, history and rules stop with it.",
       "error": "Couldn't save the setting: {error}"
     }
   },
@@ -308,15 +309,21 @@
       "numbered": "{name} #{index}",
       "unavailable": "{name} (unavailable)",
       "error": "Couldn't change the rendering GPU: {error}"
+    },
+    "taskManager": {
+      "title": "Fade in from Task Manager shortcuts",
+      "desc": "Fade the window in when Ctrl+Shift+Esc, the taskbar menu or another Task Manager shortcut opens Argus. When off, the window appears at once, even while the system is slow."
     }
   },
   "data": {
     "intervalDesc": "Shorter intervals give finer charts but make Argus itself use more resources.",
     "minimized": {
-      "title": "Refresh rate while minimized"
+      "title": "Refresh rate while minimized",
+      "desc": "Applies while the window is minimized to the taskbar. Longer intervals reduce background overhead, while rules for new processes and history sampling slow down accordingly."
     },
     "tray": {
-      "title": "Refresh rate in the tray"
+      "title": "Refresh rate in the tray",
+      "desc": "Applies while Argus runs in the background with the window closed or hidden in the tray, not while the window is minimized. Longer intervals reduce background overhead, while rules for new processes and history sampling slow down accordingly."
     },
     "background": {
       "error": "Couldn't save the refresh rate: {error}",
@@ -567,6 +574,7 @@
     "notify": {
       "title": "Notify me when an update is available",
       "desc": "While the window is hidden in the system tray or not in front, a Windows notification announces new versions. Click it to see what's new. When off, only the window shows the notice.",
+      "manual": "Automatic update checks are off: new versions are announced only after Check for updates is clicked.",
       "trayHidden": "The tray icon is hidden: new versions are announced in the window once it opens."
     }
   },
