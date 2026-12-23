@@ -197,6 +197,7 @@ pub(in crate::frontend) struct ChartRuntime {
     pub clock: Rc<RefCell<motion::Clock>>,
     pub entries: RefCell<HashMap<String, charts::ChartEntry>>,
     pub preview_count: Cell<usize>,
+    pub page_reclaim: Option<Task<()>>,
     pub layer: Option<Entity<charts::ChartLayer>>,
     pub active: Rc<RefCell<HashSet<String>>>,
     pub placements: charts::Placements,
@@ -323,6 +324,8 @@ pub(in crate::frontend) struct OverlayModalState {
     /// Top dialog fading out: `(id, started_at, cancelled)`.
     pub dialog_leaving: Option<(u64, Instant, bool)>,
     pub dialog_follow: Option<Instant>,
+    /// The support report as last built, with what it was built from.
+    pub support_preview: RefCell<Option<((u64, u32), SharedString)>>,
     /// Release versions toggled opposite to their default open/closed fold state.
     pub release_folds: Vec<String>,
     pub release_heights: Rc<RefCell<HashMap<SharedString, Pixels>>>,
