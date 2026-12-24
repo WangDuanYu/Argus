@@ -9,11 +9,11 @@ const RUST_TARGET = ["--target-dir", "target/rust-analyzer"];
 
 /**
  * The packages held to compile off Windows (docs/development/build.md): the
- * domain model, the interface's logic outside GPUI and the use cases. A
- * change to any of them lints all three for a macOS target, since the later
- * ones depend on the first (`pnpm check:portable`, a step of check.yml).
+ * plugin format, the domain model, the interface's logic outside GPUI and the
+ * use cases. A change to any of them lints them all for a macOS target, since
+ * the later ones depend on the first (`pnpm check:portable`, a step of check.yml).
  */
-export const PORTABLE_PACKAGES = ["argus-core", "argus-view-logic", "argus-app"];
+export const PORTABLE_PACKAGES = ["argus-plugin", "argus-core", "argus-view-logic", "argus-app"];
 const PORTABLE_TARGET = "aarch64-apple-darwin";
 const PORTABLE_CLIPPY = ["clippy", "--locked", "--target", PORTABLE_TARGET, ...PORTABLE_PACKAGES.flatMap((p) => ["-p", p]), ...RUST_TARGET, "--", "-D", "warnings"];
 
@@ -32,6 +32,8 @@ export const STEP_RULES = [
   [/^src-gpui\/src\/frontend\/(hardware_support|dialogs\/support_report)\.rs$|^crates\/(argus-core\/src\/hardware\/support|argus-view-logic\/src\/hardware_report)\.rs$/, ["hardware-support", "hardware-support-disks"]],
   [/^src-gpui\/src\/frontend\/pages\/(history|watch)\/|^crates\/argus-view-logic\/src\/history_series\.rs$/, ["history-page", "history-menus", "history-picker"]],
   [/^src-gpui\/src\/frontend\/(pages\/history\/(mod|readings|state)|pages\/performance\/rail_view|monitors)\.rs$|^crates\/(argus-core\/src\/history\/mod|argus-view-logic\/src\/monitor_projection)\.rs$/, ["gpu-numbering"]],
+  // What the history page draws while it slides in.
+  [/^src-gpui\/src\/frontend\/(pages\/history\/(axes|mod|state|lanes\/(column|mod))|widgets)\.rs$/, ["history-enter"]],
   [/^src-gpui\/src\/frontend\/pages\/history\/settings\.rs$/, ["history-settings", "setting-folds"]],
   [/^src-gpui\/src\/frontend\/pages\/performance\/disk_details|^crates\/argus-view-logic\/src\/disk_health_sheet\.rs$/, ["disk-details-layout", "disk-details-held", "disk-counters-unavailable"]],
   [/^(src-gpui\/src\/frontend\/pages\/performance\/disk_details|crates\/argus-core\/src\/hardware\/disk_details)(?:\.rs$|\/)/, ["hardware-support-disks"]],
@@ -41,6 +43,7 @@ export const STEP_RULES = [
   [/^src-gpui\/src\/frontend\/pages\/(settings\/|section_rail\.rs$)/, ["section-rail", "setting-folds", "service-damaged", "hardware-acceleration", "history-settings"]],
   [/^src-gpui\/src\/frontend\/pages\/settings\/data\.rs$/, ["byte-units"]],
   [/^src-gpui\/src\/frontend\/pages\/settings\/ai\.rs$/, ["ai-access"]],
+  [/^src-gpui\/src\/(frontend\/pages\/settings\/(plugins|language)|language_plugins|catalog)\.rs$|^crates\/(argus-app\/src\/plugins(\.rs$|\/)|argus-plugin\/src\/|argus-view-logic\/src\/(plugins|catalog)\.rs$)|^resources\/plugin-policy\.json$/, ["language-plugin", "language-plugin-recovery", "language-plugin-missing"]],
   [/^src-gpui\/src\/frontend\/pages\/settings\/transfer\.rs$|^crates\/argus-app\/src\/settings\/transfer\.rs$|^src-gpui\/src\/restart\.rs$/, ["config-transfer"]],
   [/^src-gpui\/src\/frontend\/(pages\/settings\/fonts|theme|appearance)\.rs$|^src-gpui\/src\/platform\/fonts\.rs$|^crates\/argus-view-logic\/src\/fonts\.rs$/, ["font-family", "taskbar-font"]],
   [/^src-gpui\/src\/frontend\/pages\/components(?:\.rs$|\/(?!(?:names|swap|offset|thresholds|value_format|color_picker)\.rs$))/, ["tray-icon", "tray-hide", "setting-folds", "monitor-metrics", "sensor-metrics", "section-rail", "tray-flyouts", "thresholds", "taskbar-format", "taskbar-names", "taskbar-swap", "taskbar-font", "taskbar-offset"]],
@@ -56,7 +59,7 @@ export const STEP_RULES = [
   [/^src-gpui\/src\/frontend\/pages\/vitals\.rs$/, ["vitals-visibility"]],
   [/^src-gpui\/src\/frontend\/pages\/details/, ["process-copy", "process-facts", "process-counters", "power-columns", "process-selection", "details-peek", "overview-tips", "process-network-loopback"]],
   [/^src-gpui\/src\/frontend\/picks\.rs$|^crates\/argus-view-logic\/src\/selection\.rs$/, ["process-selection", "process-window-rows", "treemap-picks"]],
-  [/^src-gpui\/src\/frontend\/(row_click|backend|pages\/details|tables\/(delegate|view))\.rs$/, ["process-row-click", "process-copy", "details-peek"]],
+  [/^src-gpui\/src\/frontend\/(row_click|fade|backend|pages\/details|tables\/(delegate|view))\.rs$/, ["process-row-click", "process-copy", "details-peek", "details-fade", "details-leave"]],
   [/^src-gpui\/src\/frontend\/(tables|plain)/, ["table-rows", "list-columns", "column-widths", "column-widths-stable", "column-totals", "process-network-loopback", "process-groups", "startup-tasks"]],
   [/^src-gpui\/src\/frontend\/(tables\/view|scrollbar)\.rs$/, ["empty-list-navigation", "table-scrollbars"]],
   [/^src-gpui\/src\/frontend\/(pages\/history\/table|scrollbar)\.rs$/, ["history-table-scroll"]],
@@ -123,7 +126,7 @@ export const STEP_RULES = [
   [/^crates\/argus-view-logic\/src\/model\/process_tree\.rs$/, ["process-tree"]],
   [/^crates\/argus-view-logic\/src\/model\/user_groups\.rs$/, ["process-users"]],
   [/^crates\/argus-view-logic\/src\/model\/(app_keys|process_rows)\.rs$/, ["process-groups", "process-facts", "process-counters", "power-columns", "process-window-rows", "process-search-command-line"]],
-  [/^src-gpui\/src\/frontend\/treemap\.rs$|^crates\/argus-view-logic\/src\/treemap(?:\/|\.rs$)/, ["treemap", "treemap-hover-edge", "treemap-rtl", "treemap-picks"]],
+  [/^src-gpui\/src\/frontend\/treemap\.rs$|^crates\/argus-view-logic\/src\/treemap(?:\/|\.rs$)/, ["treemap", "treemap-hover-edge", "treemap-rtl", "treemap-picks", "details-leave"]],
   [/^crates\/argus-view-logic\/src\/model\/sensor_layout\.rs$/, ["performance-menus", "cpu-cores"]],
   [/^crates\/argus-view-logic\/src\/model\/timeline\.rs$/, ["performance-menus", "desk-live"]],
   // The rest of the interface's logic outside GPUI, as for a frontend file
@@ -145,6 +148,8 @@ export const RUST_PACKAGE_PATHS = {
   "tools/window-probe": "argus-window-probe",
   "tools/update-signer": "argus-update-signer",
   "crates/argus-update-signature": "argus-update-signature",
+  "crates/argus-plugin": "argus-plugin",
+  "tools/plugin-cli": "argus-plugin-cli",
 };
 
 /** The workspace package a path belongs to, or null. */
@@ -200,8 +205,9 @@ export function plan(files, { dependents = {}, ui = true, stepNames = null } = {
       (f) =>
         /^(locales|website\/src\/locales)\//.test(f) ||
         f === "resources/terminology.json" ||
+        f === "resources/plugin-policy.json" ||
         f === "packaging/windows/installer-template.nsi" ||
-        /^scripts\/(i18n|lib\/(locale-validation|installer-locales|terminology))\.mjs$/.test(f),
+        /^scripts\/(i18n|lib\/(locale-validation|installer-locales|terminology|plugin-policy))\.mjs$/.test(f),
     ),
   );
   const scripts = why((f) => /^(scripts|tools\/window-probe\/(fixtures|scenarios))\/.*\.(mjs|ts)$/.test(f) || ["scripts/module-cycles.json", "scripts/smu-upstream.json", "scripts/drivedb-upstream.json", "tools/window-probe/audit-allow.json"].includes(f) || DOCS_LINT.test(f) || /^\.github\/workflows\//.test(f) || /^tools\/window-probe\/(steps|fixtures|scenarios)\//.test(f));

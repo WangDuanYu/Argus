@@ -48,8 +48,8 @@ pub use settings::{
     resume_hotkey, rule_stats, save_change, set_administrator_mode, set_ai_access, set_autostart,
     set_background_intervals, set_close_to_tray, set_desktop_monitor, set_graphics_adapter,
     set_hardware_acceleration, set_hotkey, set_hotkey_enabled, set_kernel_sensors, set_language,
-    set_rules, set_taskbar_monitor, set_theme, set_thresholds, set_tray, set_update_notify,
-    set_whats_new, suspend_hotkey,
+    set_language_plugin, set_rules, set_taskbar_monitor, set_theme, set_thresholds, set_tray,
+    set_update_notify, set_whats_new, suspend_hotkey,
 };
 pub use updates::{
     check_update, install_update, open_channel, open_community, open_download_page,
@@ -500,6 +500,7 @@ mod tests {
 
     #[test]
     fn history_settings_move_clear_and_reset_through_sampler_and_dispatch() {
+        use argus_core::watch::{WatchState, WatchView};
         use serde_json::json;
         use std::sync::{Arc, mpsc};
         let root = std::env::temp_dir().join(format!(
@@ -577,6 +578,22 @@ mod tests {
                 name: "test".into(),
             },
         });
+        // Every process of this test program is watched, not this one alone:
+        // other tests start it again, and so do test runs side by side.
+        let own_run = || {
+            let view: WatchView = serde_json::from_value(
+                ask(AppCommand::WatchProcess {
+                    action: argus_core::watch::WatchAction::Status,
+                })
+                .into_value(),
+            )
+            .unwrap();
+            view.runs
+                .iter()
+                .find(|run| run.pid == std::process::id() && run.create_time == created)
+                .filter(|_| view.live_runs != 0)
+                .map(|run| run.state)
+        };
         core_history::prepare_directory(&default, Some(&other)).unwrap();
         let existing = std::fs::read_dir(&default)
             .unwrap()
@@ -596,12 +613,10 @@ mod tests {
             .is_err()
         );
         assert!(host.settings().get().history_dir.is_none());
-        assert_eq!(
-            ask(AppCommand::WatchProcess {
-                action: argus_core::watch::WatchAction::Status,
-            })
-            .into_value()["liveRuns"],
-            1
+        let state = own_run();
+        assert!(
+            matches!(state, Some(WatchState::Recording | WatchState::Gap)),
+            "{state:?}"
         );
         assert_eq!(std::fs::read(other.join(&existing)).unwrap(), b"existing");
         std::fs::remove_file(other.join(existing)).unwrap();
@@ -612,12 +627,10 @@ mod tests {
         })
         .into_value();
         assert_eq!(v["historyDir"], json!(other));
-        assert_eq!(
-            ask(AppCommand::WatchProcess {
-                action: argus_core::watch::WatchAction::Status,
-            })
-            .into_value()["liveRuns"],
-            1
+        let state = own_run();
+        assert!(
+            matches!(state, Some(WatchState::Recording | WatchState::Gap)),
+            "{state:?}"
         );
         assert!(other.join("program-watch.v2.bin").is_file());
         assert_eq!(std::fs::read_dir(&default).unwrap().count(), 1);

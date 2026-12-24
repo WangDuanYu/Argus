@@ -279,8 +279,15 @@ impl Desktop {
             } else {
                 0.
             };
-            let eased = theme::transition_slow(cx);
-            let linear = theme::transition_slow(cx).ease(|t| t);
+            // A page opened in place has its bar in place as well: the level
+            // the bar settles on for it is no change to watch.
+            let slow = if self.nav.page_direction == 0. && self.nav.bar_settling.get() {
+                gpui_kit::base::motion::Transition::new(Duration::ZERO)
+            } else {
+                theme::transition_slow(cx)
+            };
+            let eased = slow.clone();
+            let linear = slow.ease(|t| t);
             let mut sample = |id: &'static str, policy| {
                 let motion =
                     gpui_kit::base::motion::transition_with_status(id, target, policy, window, cx);
@@ -1593,12 +1600,12 @@ impl Desktop {
             .shows_treemap()
             .then(|| self.process.treemap_mode.as_str());
         let key = format!(
-            "{}|{}|{}|{}|{}|{}|{}",
+            "{}|{}|{}|{}|{:?}|{}|{}",
             self.nav.page,
             self.nav.font_size,
             theme::font_epoch(),
             navigation_at_top,
-            argus_core::i18n::locale() as u8,
+            argus_core::i18n::revision(),
             // The history page's live button names what a click does.
             self.nav.page == Page::History && self.history_follows(),
             metric.unwrap_or_default()

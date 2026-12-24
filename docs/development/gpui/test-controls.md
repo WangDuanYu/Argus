@@ -28,6 +28,7 @@
 | `device`、`deviceKind` | 选中性能页的设备并切到性能页 |
 | `cpuMode` | 切换 CPU 概览的视图，或打开 CPU 详情页 |
 | `details`、`detailsWidth` | 打开或关闭详情窗格，设置其宽度 |
+| `languagePlugin` | 以给定路径执行语言插件卡片中需要文件对话框的操作：添加、实时预览或写出模板 |
 | `dialog`（配 `args`） | 打开该种类的对话框，或直接执行不需确认的动作 |
 | `dismiss` | `true`：关闭最上层的菜单或对话框 |
 | `settingsSection` | 切到设置页并定位到该分组 |
@@ -48,6 +49,7 @@
 
 - `page`：`processes`、`performance`、`services`、`startup`、`network`、`history`、`components`、`settings`、`about`。
 - `theme`、`language`：模拟快照下同样执行，只改变测试实例自身的设置。
+- `languagePlugin`：`{ "add": 路径 }` 添加插件并询问是否使用，`{ "follow": 路径 }` 实时预览文件，`{ "template": 路径 }` 写出模板。相对路径以仓库根目录为准，插件保存在测试标识的数据目录中。
 - `view`：`apps`、`tree`、`list`、`treemap`。
 - `treemapMode`：`cpu`、`memory`、`sideBySide`（左右）、`stacked`（上下）。
 - `connectionView`：`apps`（按应用）或 `list`（列表）。
@@ -151,7 +153,7 @@
 - `resolve`：`{ "command", "ok", "value", "args"?, "cache"? }`，经正常的完成路径更新界面。成功时，`value` 按该命令的回复类型解码，省略的字段取类型的默认值；无返回值的命令只接受 `null`。
 - `hold` 能挂起的命令限于步骤文件用到的那些，见 `src-gpui/src/app_command.rs` 的 `AppCommand::from_test_control`。没有同名命令等待时，`resolve` 就地构造的命令同样限于这些；界面自己发出、正在等待的命令都可由 `resolve` 完成。
 - 需要挂起或构造其他命令时，在该函数中加入它，单元测试核对步骤文件里的每条命令都能构造。命令不在其中时，测试实例输出 `ui-control-refused` 并忽略该键。
-- `restored`：`{ "from", "firstShow", "awayMs", "backgroundIntervalMs" }`，用于核对页面策略和恢复提示。`backgroundIntervalMs` 为后台实际采用的统一采样间隔，缺省时不提示。
+- `restored`：`{ "from", "firstShow", "awayMs", "backgroundIntervalMs", "pageAsked" }`，用于核对页面策略和恢复提示。`pageAsked` 为 `true` 时，表示窗口是为用户所选的页面打开的。`backgroundIntervalMs` 为后台实际采用的统一采样间隔，缺省时不提示。
 - `chartTime`：数值，输出 `ui-chart-step`。
 - `freezeChartGroups`：组为 `vitals`、`details`、`other`。
 
@@ -325,10 +327,12 @@
 | 字段 | 内容 |
 | --- | --- |
 | `page` | 当前页面，取值同 `page` 控制 |
+| `pageDirection` | 最近一次切换页面的滑入方向：`1` 为导航中靠后的页面，`-1` 为靠前的页面，`0` 为直接就位 |
 | `keyboardFocus` | 键盘焦点：标题栏搜索框为 `titleSearch`，各页搜索框为 `<页面>Search`，页面本身为 `page`，其他为 `other`，无焦点为 `null` |
 | `selectedRow` | 当前页选中行的标题，未选中时为 `null` |
 | `inspector` | 仅模拟快照：`opening` 窗口序号、`rows` 行数、`selectedRow` 选中索引、`columnWidths` 列宽；覆盖时保留，关闭后为 `null` |
 | `pickedRows` | 进程页同时选中的各行标题，按列表顺序；只选中一行或未选中时为空数组 |
+| `details` | 进程页详细信息面板的显示状态（`mode`）、是否显示（`shown`）、不透明度（`opacity`）与所示行的键（`subject`） |
 | `processTree` | 进程页的视图，以及列表的可见行与子行数、已展开的父行数、是否在搜索、各行标题、排序是否暂停与选中行是否整行可见（`selectedInView`） |
 | `treemap` | 分布视图的度量（`mode`）、图的尺寸（`panel`）、各块（`blocks`）与悬停卡片所指的块（`card`），其他视图为 `null` |
 | `visibility` | 当前页的**隐藏系统进程**是否开启，以及列表中进程的 PID |
@@ -371,6 +375,7 @@
 | `skippedRequest` | 仅模拟快照：最近一次被跳过的命令及其参数，不含定时轮询的读取 |
 | `lastCopy` | 仅模拟快照：最近一次复制的文字 |
 | `tableCsv` | 仅模拟快照：选择导出时的默认文件名 `name` 与完整 CSV 文本 `content` |
+| `languagePlugins` | 语言插件：使用中的 `shown`、未能使用的原因 `problem`、已添加的 `listed`、是否等待保留 `trial`、实时预览的状态 `following` |
 | `configTransfer` | 仅模拟快照：配置导出或导入的动作 `action`、文件名或版本与配置 JSON `content` |
 
 </details>

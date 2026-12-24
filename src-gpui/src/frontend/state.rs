@@ -70,8 +70,6 @@ pub(in crate::frontend) struct ProcessPageState {
     pub picks: argus_view_logic::selection::Picks,
     /// A row that can still receive the second press of a double click.
     pub details_hold: Option<row_click::DetailsHold>,
-    /// The outgoing pane's content during a close, never a selection.
-    pub closing_details: Option<String>,
     pub details_mode: DetailsMode,
     /// The row whose details were asked for while the pane is hidden: the
     /// pane shows while it stays selected, without changing the saved mode.
@@ -203,8 +201,8 @@ pub(in crate::frontend) struct ChartRuntime {
     pub placements: charts::Placements,
     /// Entering page offset followed by the retained chart layer.
     pub page_shift: Rc<Cell<Point<Pixels>>>,
-    /// Details pane drawn motion, shared with its charts (`details_pane`).
-    pub pane_motion: Rc<RefCell<charts::PaneMotion>>,
+    /// How opaque the details pane is drawn, shared with its charts (`details_pane`).
+    pub pane_fade: Rc<fade::PaneFade>,
     /// Shared entrance slide for device content and separately painted plots.
     pub slide: Option<charts::DeviceSlide>,
     /// Whether charts being built draw captions inside the frame (short performance card).
@@ -246,7 +244,8 @@ pub(in crate::frontend) struct NavigationChromeState {
     pub font_size: u32,
     pub page: Page,
     pub page_epoch: u64,
-    /// Where the last page change came from: -1, 0 (start-up), or 1.
+    /// Where the last page change came from: -1, 0 (in place: start-up or a
+    /// return from the tray), or 1.
     pub page_direction: f32,
     pub page_switched: Instant,
     pub page_enter_pending: bool,
@@ -325,7 +324,7 @@ pub(in crate::frontend) struct OverlayModalState {
     pub dialog_leaving: Option<(u64, Instant, bool)>,
     pub dialog_follow: Option<Instant>,
     /// The support report as last built, with what it was built from.
-    pub support_preview: RefCell<Option<((u64, u32), SharedString)>>,
+    pub support_preview: RefCell<Option<Rc<hardware_support::SupportPreview>>>,
     /// Release versions toggled opposite to their default open/closed fold state.
     pub release_folds: Vec<String>,
     pub release_heights: Rc<RefCell<HashMap<SharedString, Pixels>>>,
@@ -394,6 +393,8 @@ pub(in crate::frontend) struct OverlayModalState {
     pub import_prefs_backup: Option<argus_app::preferences::Preferences>,
     /// The installed families the font dialog lists.
     pub fonts: FontCatalog,
+    /// The language plugins' card.
+    pub plugins: super::pages::PluginPanel,
 }
 
 /// Which monitor colour field is being edited in the colour picker popover.
@@ -429,7 +430,7 @@ pub(in crate::frontend) struct ColorPickerState {
 #[derive(Default)]
 pub(in crate::frontend) struct FontCatalog {
     pub families: Option<(
-        argus_core::i18n::Locale,
+        argus_core::i18n::Revision,
         Rc<Vec<argus_view_logic::fonts::Family>>,
     )>,
     pub reading: Option<Task<()>>,

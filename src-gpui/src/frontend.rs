@@ -12,6 +12,7 @@ mod command_backend;
 mod crop;
 mod diagnostic_summary;
 mod dialogs;
+mod fade;
 mod featured;
 mod file_picker;
 mod fixture;
@@ -114,13 +115,17 @@ fn start_page(saved: &Value) -> Page {
     Page::at_start(saved.as_str())
 }
 /// Only a subsequent return from the tray can override the current page.
-/// The first show keeps startup's choice, including an update's saved page.
+/// The first show keeps startup's choice, including an update's saved page,
+/// and a return for a page the user asked for stays on that page.
 fn tray_page(
     mode: &str,
     saved: &Value,
     restored: &crate::native_runtime::RestoredInfo,
 ) -> Option<Page> {
-    (mode == "default" && restored.from == "tray" && restored.first_show == Some(false))
+    (mode == "default"
+        && restored.from == "tray"
+        && restored.first_show == Some(false)
+        && !restored.page_asked)
         .then(|| start_page(saved))
 }
 #[derive(Clone)]
@@ -129,6 +134,9 @@ pub(in crate::frontend) enum FrontendAction {
     /// round when it is ordered by it already.
     Sort(tables::SortColumn),
     Page(Page),
+    /// Opens a page already in place, without the slide and the navigation
+    /// mark's glide: the window is only just appearing.
+    PageInPlace(Page),
     View(ProcessView),
     /// What the distribution view measures, or that it shows both.
     TreemapMode(TreemapMode),
@@ -595,7 +603,6 @@ impl Desktop {
                 selected: HashMap::new(),
                 picks: Default::default(),
                 details_hold: None,
-                closing_details: None,
                 details_mode,
                 details_peek: None,
                 details_width,
@@ -658,7 +665,7 @@ impl Desktop {
                 active: Rc::new(RefCell::new(HashSet::new())),
                 placements: Rc::new(RefCell::new(HashMap::new())),
                 page_shift: Rc::new(Cell::new(Point::default())),
-                pane_motion: Rc::default(),
+                pane_fade: Rc::default(),
                 slide: None,
                 captions_inside: Default::default(),
                 lives: Default::default(),
@@ -909,7 +916,11 @@ impl Desktop {
         this
     }
 }
-pub fn run(host: Host, options: Options) -> anyhow::Result<()> {
+pub(crate) fn run(
+    host: Host,
+    options: Options,
+    language_plugin: Option<crate::language_plugins::Loading>,
+) -> anyhow::Result<()> {
     let open_error: Arc<std::sync::Mutex<Option<anyhow::Error>>> =
         Arc::new(std::sync::Mutex::new(None));
     let run_open_error = open_error.clone();
@@ -983,6 +994,11 @@ pub fn run(host: Host, options: Options) -> anyhow::Result<()> {
             })
             .detach();
             let opened = gpui_kit::open_window(opts, cx, move |window, cx| {
+                // The interface's first texts come after this. The plugin was read
+                // while the sampler and the window were made.
+                if let Some(plugin) = language_plugin {
+                    plugin.settle(&host);
+                }
                 window.set_window_title(&argus_app::config::app_title());
                 let mut prefs = prefs::Prefs::load(
                     host.path()
@@ -1025,7 +1041,7 @@ pub fn run(host: Host, options: Options) -> anyhow::Result<()> {
                 let clock = view.read(cx).charts.clock.clone();
                 let active = view.read(cx).charts.active.clone();
                 let shift = view.read(cx).charts.page_shift.clone();
-                let pane = view.read(cx).charts.pane_motion.clone();
+                let pane = view.read(cx).charts.pane_fade.clone();
                 let motions = view.read(cx).charts.live_motions.clone();
                 let charts = cx.new(|_| {
                     charts::ChartLayer::new(placements, clock, active, shift, pane, motions)
@@ -1186,8 +1202,14 @@ mod tests {
     }
 
     #[test]
-    fn tray_page_preserves_initial_update_and_minimized_restores() {
+    fn tray_page_preserves_initial_update_minimized_and_asked_restores() {
         for restored in [
+            crate::native_runtime::RestoredInfo {
+                from: "tray".into(),
+                first_show: Some(false),
+                page_asked: true,
+                ..Default::default()
+            },
             crate::native_runtime::RestoredInfo {
                 from: "tray".into(),
                 first_show: Some(true),
