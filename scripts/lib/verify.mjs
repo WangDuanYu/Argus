@@ -46,16 +46,21 @@ export const STEP_RULES = [
   [/^src-gpui\/src\/(frontend\/pages\/settings\/(plugins|language)|language_plugins|catalog)\.rs$|^crates\/(argus-app\/src\/plugins(\.rs$|\/)|argus-plugin\/src\/|argus-view-logic\/src\/(plugins|catalog)\.rs$)|^resources\/plugin-policy\.json$/, ["language-plugin", "language-plugin-recovery", "language-plugin-missing"]],
   [/^src-gpui\/src\/frontend\/pages\/settings\/transfer\.rs$|^crates\/argus-app\/src\/settings\/transfer\.rs$|^src-gpui\/src\/restart\.rs$/, ["config-transfer"]],
   [/^src-gpui\/src\/frontend\/(pages\/settings\/fonts|theme|appearance)\.rs$|^src-gpui\/src\/platform\/fonts\.rs$|^crates\/argus-view-logic\/src\/fonts\.rs$/, ["font-family", "taskbar-font"]],
-  [/^src-gpui\/src\/frontend\/pages\/components(?:\.rs$|\/(?!(?:names|swap|offset|thresholds|value_format|color_picker)\.rs$))/, ["tray-icon", "tray-hide", "setting-folds", "monitor-metrics", "sensor-metrics", "section-rail", "tray-flyouts", "thresholds", "taskbar-format", "taskbar-names", "taskbar-swap", "taskbar-font", "taskbar-offset"]],
-  [/^src-gpui\/src\/frontend\/pages\/components\/color_picker\.rs$/, ["monitors", "desk-looks", "taskbar-font"]],
-  [/^src-gpui\/src\/frontend\/pages\/components\/names\.rs$/, ["taskbar-names", "taskbar-swap", "monitor-metrics"]],
-  [/^src-gpui\/src\/frontend\/pages\/components\/swap\.rs$/, ["taskbar-swap", "monitor-metrics"]],
-  // The taskbar monitor's offset: the components page's row, and where the
+  [/^src-gpui\/src\/frontend\/pages\/components(?:\.rs$|\/(?!thresholds\.rs$))/, ["monitor-editor", "tray-icon", "tray-hide", "setting-folds", "section-rail", "tray-flyouts", "thresholds"]],
+  // The window that edits a monitor: its frame and preview, then its tabs.
+  [/^src-gpui\/src\/frontend\/monitor_editor(\.rs$|\/(parts|stage)\.rs$)/, ["monitor-editor", "monitor-metrics", "monitor-order", "monitors", "monitor-display", "sensor-metrics", "desk-looks", "desk-tiles-settings", "taskbar-format", "taskbar-names", "taskbar-swap", "taskbar-font", "taskbar-offset"]],
+  [/^src-gpui\/src\/frontend\/monitor_editor\/content\.rs$/, ["monitor-editor", "monitor-metrics", "monitor-order", "sensor-metrics", "desk-tiles-settings", "taskbar-names", "taskbar-swap"]],
+  [/^src-gpui\/src\/frontend\/monitor_editor\/names\.rs$/, ["taskbar-names", "desk-tiles-settings"]],
+  [/^src-gpui\/src\/frontend\/monitor_editor\/look\.rs$/, ["monitor-editor", "desk-looks", "desk-tiles-settings"]],
+  [/^src-gpui\/src\/frontend\/monitor_editor\/bar\.rs$/, ["monitor-editor", "monitors", "monitor-display"]],
+  [/^src-gpui\/src\/frontend\/monitor_editor\/font\.rs$/, ["taskbar-font"]],
+  [/^src-gpui\/src\/frontend\/monitor_editor\/color_picker\.rs$/, ["monitors", "desk-looks", "taskbar-font"]],
+  // The taskbar monitor's offset: its row in the editor, and where the
   // monitor lies in its room.
-  [/^src-gpui\/src\/frontend\/pages\/components\/offset\.rs$|^src-gpui\/src\/shell\/taskbar\/(offset|classic|classic_tests)\.rs$/, ["taskbar-offset", "taskbar-overflow", "taskbar-adjust"]],
+  [/^src-gpui\/src\/frontend\/monitor_editor\/offset\.rs$|^src-gpui\/src\/shell\/taskbar\/(offset|classic|classic_tests)\.rs$/, ["taskbar-offset", "taskbar-overflow", "taskbar-adjust"]],
   [/^src-gpui\/src\/frontend\/tray\/adjust\.rs$|^src-gpui\/src\/shell\/taskbar\/adjust\.rs$/, ["taskbar-adjust"]],
   [/^src-gpui\/src\/frontend\/pages\/components\/thresholds\.rs$|^crates\/argus-view-logic\/src\/heat\.rs$/, ["thresholds", "sensor-metrics", "monitors"]],
-  [/^src-gpui\/src\/frontend\/pages\/components\/value_format\.rs$|^crates\/argus-view-logic\/src\/value_format\.rs$/, ["taskbar-format", "monitors"]],
+  [/^src-gpui\/src\/frontend\/monitor_editor\/value_format\.rs$|^crates\/argus-view-logic\/src\/value_format\.rs$/, ["taskbar-format", "monitors"]],
   [/^src-gpui\/src\/frontend\/pages\/vitals\.rs$/, ["vitals-visibility"]],
   [/^src-gpui\/src\/frontend\/pages\/details/, ["process-copy", "process-facts", "process-counters", "power-columns", "process-selection", "details-peek", "overview-tips", "process-network-loopback"]],
   [/^src-gpui\/src\/frontend\/picks\.rs$|^crates\/argus-view-logic\/src\/selection\.rs$/, ["process-selection", "process-window-rows", "treemap-picks"]],
@@ -63,19 +68,21 @@ export const STEP_RULES = [
   [/^src-gpui\/src\/frontend\/(tables|plain)/, ["table-rows", "list-columns", "column-widths", "column-widths-stable", "column-totals", "process-network-loopback", "process-groups", "startup-tasks"]],
   [/^src-gpui\/src\/frontend\/(tables\/view|scrollbar)\.rs$/, ["empty-list-navigation", "table-scrollbars"]],
   [/^src-gpui\/src\/frontend\/(pages\/history\/table|scrollbar)\.rs$/, ["history-table-scroll"]],
+  [/^src-gpui\/src\/frontend\/(pages\/history\/table|tables\/(rows|view))\.rs$|^crates\/argus-view-logic\/src\/held_order\.rs$/, ["history-order-held"]],
   [/^src-gpui\/src\/frontend\/(pages\/history\/(table|mod|bar|state)|pages\/history\/lanes\/header|widgets)\.rs$/, ["history-table-select"]],
   [/^src-gpui\/src\/frontend\/tables\/touch\.rs$/, ["touch-input"]],
   // The mark under an app's icon and the type column's cells.
   [/^src-gpui\/src\/frontend\/tables\/(cells|schema|widths)\.rs$/, ["process-app-marker"]],
   [/^src-gpui\/src\/frontend\/tables\/export\.rs$|^src-gpui\/src\/frontend\/list_copy\.rs$/, ["table-csv", "process-copy"]],
-  [/^src-gpui\/src\/frontend\/columns|^crates\/argus-view-logic\/src\/columns\.rs$/, ["list-columns", "column-drag", "process-facts", "process-counters", "power-columns", "header-menu", "process-no-gpu", "process-app-marker", "process-network-slots", "process-network-loopback"]],
+  [/^src-gpui\/src\/frontend\/columns|^crates\/argus-view-logic\/src\/columns\.rs$/, ["list-columns", "column-drag", "process-facts", "process-counters", "power-columns", "header-menu", "process-no-gpu", "process-app-marker", "process-network-slots", "process-network-loopback", "process-cores-column"]],
   [/^src-gpui\/src\/frontend\/menus(\.rs$|\/)/, ["header-menu", "performance-menus", "history-menus", "process-tree", "process-dump", "process-copy", "process-window", "process-window-rows", "process-menu-overflow", "process-priority", "process-selection", "process-suspend"]],
   [/^src-gpui\/src\/platform\/collation\.rs$/, ["process-groups", "process-selection", "process-copy", "details-peek"]],
   [/^src-gpui\/src\/frontend\/(lists|collation|type_search)\.rs$|^crates\/argus-view-logic\/src\/collation\.rs$/, ["process-tree", "process-groups", "process-order-held", "process-visibility"]],
   [/^src-gpui\/src\/frontend\/(users|visibility)\.rs$|^crates\/argus-view-logic\/src\/visibility\.rs$/, ["process-users", "process-visibility"]],
+  [/^src-gpui\/src\/frontend\/process_types\.rs$|^crates\/argus-view-logic\/src\/model\/type_grouping\.rs$/, ["process-type-groups"]],
   [/^src-gpui\/src\/frontend\/featured\.rs$|^crates\/argus-view-logic\/src\/(featured|search_fold)\.rs$/, ["process-featured"]],
   [/^src-gpui\/src\/frontend\/sensor_hint\.rs$|^crates\/argus-view-logic\/src\/sensor_gap\.rs$/, ["cpu-cores", "sensor-metrics", "taskbar-detail", "taskbar-format"]],
-  [/^src-gpui\/src\/frontend\/(monitors|tray\/monitor)|^src-gpui\/src\/shell\/((desk|displays|gdi_icon)\.rs$|taskbar(\.rs$|\/(?!(offset|classic|classic_tests|adjust)\.rs$))|taskbar_draw(\.rs$|\/))|^crates\/argus-view-logic\/src\/(taskbar_layout(\.rs$|\/)|monitor_projection\.rs$)/, ["monitors", "monitor-display", "monitor-order", "monitor-metrics", "sensor-metrics", "monitor-vertical", "desk-looks", "desk-start", "desk-live", "taskbar-format", "taskbar-names", "taskbar-swap", "taskbar-overflow", "taskbar-hover", "taskbar-font", "taskbar-offset", "taskbar-adjust"]],
+  [/^src-gpui\/src\/frontend\/(monitors|tray\/monitor)|^src-gpui\/src\/shell\/((desk|displays|gdi_icon)\.rs$|taskbar(\.rs$|\/(?!(offset|classic|classic_tests|adjust)\.rs$))|taskbar_draw(\.rs$|\/))|^crates\/argus-view-logic\/src\/(taskbar_layout(\.rs$|\/)|(monitor_projection|desk_blocks)\.rs$)/, ["monitors", "monitor-display", "monitor-order", "monitor-metrics", "sensor-metrics", "monitor-vertical", "desk-looks", "desk-start", "desk-live", "desk-tiles", "desk-tiles-live", "desk-tiles-settings", "taskbar-format", "taskbar-names", "taskbar-swap", "taskbar-overflow", "taskbar-hover", "taskbar-font", "taskbar-offset", "taskbar-adjust"]],
   // What lights up under the pointer on the taskbar monitor: only a reading
   // with a card, or the mark.
   [/^crates\/argus-view-logic\/src\/reading_card\.rs$/, ["taskbar-hover"]],
@@ -84,7 +91,7 @@ export const STEP_RULES = [
   // the readings it has no room for.
   [/^src-gpui\/src\/frontend\/tray(\.rs$|\/detail\.rs$)|^src-gpui\/src\/shell\/(main_wndproc\.rs$|taskbar(\.rs$|\/(input|parts)\.rs$))|^crates\/argus-view-logic\/src\/reading_card\.rs$/, ["taskbar-overflow", "taskbar-detail"]],
   // The card that resting on a group of the desktop monitor opens beside it.
-  [/^src-gpui\/src\/frontend\/(tray(\.rs$|\/detail\.rs$)|monitors(\.rs$|\/desk\.rs$))|^src-gpui\/src\/shell\/(desk(\.rs$|\/)|main_wndproc\.rs$)|^src-gpui\/src\/tray_anchor\.rs$|^crates\/argus-view-logic\/src\/(reading_card|monitor_projection)\.rs$/, ["desk-detail"]],
+  [/^src-gpui\/src\/frontend\/(tray(\.rs$|\/detail\.rs$)|monitors(\.rs$|\/desk(\.rs$|\/)))|^src-gpui\/src\/shell\/(desk(\.rs$|\/)|main_wndproc\.rs$)|^src-gpui\/src\/tray_anchor\.rs$|^crates\/argus-view-logic\/src\/(reading_card|monitor_projection|desk_blocks)\.rs$/, ["desk-detail"]],
   [/^src-gpui\/src\/errors\.rs$/, ["service-damaged", "criticality-unknown", "file-lock-layout", "error-help"]],
   // The way from an error to the guide's section on resolving it.
   [/^src-gpui\/src\/(help\.rs|frontend\/pages\/settings\/(cards|privilege|results)\.rs|frontend\/welcome\/onboarding\.rs)$/, ["error-help"]],
@@ -93,6 +100,12 @@ export const STEP_RULES = [
   [/^src-gpui\/src\/frontend\/dialogs\/run_task\.rs$|^crates\/argus-app\/src\/tasks[/.]/, ["run-task"]],
   [/^src-gpui\/src\/frontend\/dialogs\/process_actions\.rs$/, ["process-suspend", "criticality-unknown", "process-dump"]],
   [/^src-gpui\/src\/frontend\/dialogs\/service_actions\.rs$/, ["delete-entries"]],
+  // The cores a process may use: the page of its menu and the picker.
+  [/^src-gpui\/src\/frontend\/(cores\.rs|dialogs\/core_(picker|change)\.rs)$|^crates\/argus-view-logic\/src\/cores(\.rs$|\/)/, ["process-cores", "process-priority"]],
+  // And where they are told: the column of the list and the details.
+  [/^src-gpui\/src\/frontend\/(cores\.rs|tables\/(cells|display|schema|sorting|widths)\.rs|pages\/details(\/sheet)?\.rs)$|^crates\/argus-view-logic\/src\/cores(\.rs$|\/)/, ["process-cores-column"]],
+  // The rules window; it draws the core picker's map too.
+  [/^src-gpui\/src\/frontend\/(rules(\.rs$|\/)|pages\/settings\/rules\.rs$|dialogs\/core_picker\.rs$)|^crates\/(argus-view-logic\/src\/rules\.rs$|argus-core\/src\/rules(\.rs$|\/))/, ["rules-window"]],
   [/^src-gpui\/src\/frontend\/dialogs\/hide_tray\.rs$/, ["tray-hide"]],
   [/^src-gpui\/src\/frontend\/dialogs\/close_quit\.rs$|^src-gpui\/src\/shell\/main_wndproc\.rs$|^crates\/argus-app\/src\/settings\/closing\.rs$/, ["tray-close-quit"]],
   [/^src-gpui\/src\/(portable_cleanup\.rs$|frontend\/dialogs\/portable_cleanup\.rs$)|^crates\/argus-service\/src\/portable_cleanup\.rs$/, ["portable-cleanup"]],
@@ -119,13 +132,15 @@ export const STEP_RULES = [
   [/^src-gpui\/src\/frontend\/backend\.rs$/, ["empty-list-navigation"]],
   [/^src-gpui\/src\/frontend\/(backend\.rs$|pages\/(section_rail\.rs$|history\/(mod|table)\.rs$))|^crates\/argus-view-logic\/src\/page\.rs$/, ["search-shortcut"]],
   [/^src-gpui\/src\/frontend\/(pages|layout)\.rs$|^src-gpui\/src\/frontend\/tables\/filters\.rs$/, ["reveal-filtered-service"]],
+  // The more menu, its items checked by position.
+  [/^src-gpui\/src\/frontend\/layout\.rs$/, ["table-csv", "history-menus"]],
   // The startup page's failure notices: the reason chosen in the backend and
   // its wording.
   [/^src-gpui\/src\/frontend\/backend\.rs$|^locales\/[^/]+\/startup\.json$/, ["startup-tasks", "delete-entries"]],
   [/^crates\/argus-view-logic\/src\/model\/core_grid\.rs$/, ["cpu-cores"]],
   [/^crates\/argus-view-logic\/src\/model\/process_tree\.rs$/, ["process-tree"]],
   [/^crates\/argus-view-logic\/src\/model\/user_groups\.rs$/, ["process-users"]],
-  [/^crates\/argus-view-logic\/src\/model\/(app_keys|process_rows)\.rs$/, ["process-groups", "process-facts", "process-counters", "power-columns", "process-window-rows", "process-search-command-line"]],
+  [/^crates\/argus-view-logic\/src\/model\/(app_keys|process_rows)\.rs$/, ["process-groups", "process-facts", "process-counters", "power-columns", "process-window-rows", "process-search-command-line", "process-type-groups"]],
   [/^src-gpui\/src\/frontend\/treemap\.rs$|^crates\/argus-view-logic\/src\/treemap(?:\/|\.rs$)/, ["treemap", "treemap-hover-edge", "treemap-rtl", "treemap-picks", "details-leave"]],
   [/^crates\/argus-view-logic\/src\/model\/sensor_layout\.rs$/, ["performance-menus", "cpu-cores"]],
   [/^crates\/argus-view-logic\/src\/model\/timeline\.rs$/, ["performance-menus", "desk-live"]],
@@ -218,6 +233,10 @@ export function plan(files, { dependents = {}, ui = true, stepNames = null } = {
   // A reference added between two modules can close a dependency cycle
   // (scripts/module-cycles.mjs): read from the sources, in well under a second.
   add("module cycles", "node", ["scripts/module-cycles.mjs"], why((f) => /\.rs$/.test(f) && CRATES.some((crate) => f.startsWith(`${crate}/src/`))));
+
+  // A manifest can give one member features the others lack, and split the
+  // compiled dependencies (scripts/feature-sharing.mjs): the graph alone, in seconds.
+  add("feature sharing", "node", ["scripts/feature-sharing.mjs"], why((f) => /(^|\/)Cargo\.toml$|^Cargo\.lock$/.test(f)));
 
   // Rust: format the changed packages, Clippy them with what depends on them,
   // test the changed ones. Vendored GPUI is checked through Argus.

@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(windows)]
 use argus_core::actions;
 use argus_core::actions::{
-    ActionError, CpuSets, IoPriority, MemoryPriority, Priority, TreeKillReport,
+    ActionError, CoreChange, CoreLimits, IoPriority, MemoryPriority, Priority, TreeKillReport,
 };
 #[cfg(windows)]
 use argus_core::app_windows;
@@ -300,7 +300,7 @@ fn operation_name(operation: &PrivilegedOperation) -> &'static str {
         PrivilegedOperation::Efficiency { .. } => "set process efficiency",
         PrivilegedOperation::IoPriority { .. } => "set process I/O priority",
         PrivilegedOperation::MemoryPriority { .. } => "set process memory priority",
-        PrivilegedOperation::CpuSets { .. } => "set process CPU sets",
+        PrivilegedOperation::Cores { .. } => "set process cores",
         PrivilegedOperation::Suspend { .. } => "suspend or resume process",
         PrivilegedOperation::ControlService { .. } => "control Windows service",
         PrivilegedOperation::ServiceStartType { .. } => "set service start type",
@@ -353,7 +353,7 @@ fn guards_itself(operation: &PrivilegedOperation) -> bool {
         | PrivilegedOperation::Efficiency { .. }
         | PrivilegedOperation::IoPriority { .. }
         | PrivilegedOperation::MemoryPriority { .. }
-        | PrivilegedOperation::CpuSets { .. }
+        | PrivilegedOperation::Cores { .. }
         | PrivilegedOperation::Suspend { .. }
         | PrivilegedOperation::ControlService { .. }
         | PrivilegedOperation::ServiceStartType { .. }
@@ -653,32 +653,37 @@ pub fn set_memory_priority(
     result
 }
 
-pub fn set_cpu_sets(
+/// Changes the processors a process is kept to and answers with what it ended
+/// up with, which Windows does not always make what was asked.
+pub fn set_cores(
     elevated: bool,
     sampler: &Sampler,
     router: &dyn PrivilegeRouter,
     pid: u32,
     create_time: i64,
-    sets: CpuSets,
-) -> Result<(), AppActionError> {
+    change: &CoreChange,
+) -> Result<CoreLimits, AppActionError> {
     let create_time = ProcessBirthMs::from_raw(create_time);
     let result = privileged(
         elevated,
         router,
-        PrivilegedOperation::CpuSets {
+        PrivilegedOperation::Cores {
             pid,
             create_time,
-            sets,
+            change: change.clone(),
         },
-        done,
+        |reply| match reply {
+            PrivilegedReply::Cores(limits) => Some(limits),
+            _ => None,
+        },
         || {
             #[cfg(windows)]
             {
-                actions::set_cpu_sets(pid, create_time, sets).map(|_| ())
+                actions::set_cores(pid, create_time, change)
             }
             #[cfg(not(windows))]
             {
-                let _ = (pid, create_time, sets);
+                let _ = (pid, create_time);
                 unsupported()
             }
         },
@@ -1405,7 +1410,7 @@ pub fn website_page(homepage: &str, locale: Locale, path: &str) -> String {
         Locale::RuRu => "/ru",
         Locale::TrTr => "/tr",
         Locale::UkUa => "/uk",
-        Locale::PtBr | Locale::HeIl | Locale::ArSa => "/en",
+        Locale::PtBr | Locale::ItIt | Locale::HeIl | Locale::ArSa => "/en",
     };
     format!("{}{folder}{path}", homepage.trim_end_matches('/'))
 }
@@ -1963,10 +1968,10 @@ mod tests {
                 create_time: birth,
                 priority: MemoryPriority::Low,
             },
-            PrivilegedOperation::CpuSets {
+            PrivilegedOperation::Cores {
                 pid: 4,
                 create_time: birth,
-                sets: CpuSets::Performance,
+                change: CoreChange::default(),
             },
             PrivilegedOperation::Suspend {
                 pid: 4,
@@ -2060,10 +2065,15 @@ mod tests {
         // Every language the website offers has its own address.
         let pages = Locale::ALL
             .iter()
-            .filter(|locale| !matches!(locale, Locale::PtBr | Locale::HeIl | Locale::ArSa))
+            .filter(|locale| {
+                !matches!(
+                    locale,
+                    Locale::PtBr | Locale::ItIt | Locale::HeIl | Locale::ArSa
+                )
+            })
             .map(|locale| website_page("https://argustask.com", *locale, "/download/"))
             .collect::<std::collections::HashSet<_>>();
-        assert_eq!(pages.len(), Locale::ALL.len() - 3);
+        assert_eq!(pages.len(), Locale::ALL.len() - 4);
         assert_eq!(
             website_page("https://argustask.com", Locale::KoKr, "/download/"),
             "https://argustask.com/ko/download/"

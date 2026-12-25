@@ -120,7 +120,14 @@ impl Desktop {
                         meta,
                     },
                 );
-                self.complete(id, result, window, cx);
+                if window.window_handle() == self.main_window {
+                    self.complete(id, result, window, cx);
+                } else {
+                    self.in_main(
+                        move |this, window, cx| this.complete(id, result, window, cx),
+                        cx,
+                    );
+                }
             }
             DispatchOutcome::Deferred(task) => {
                 self.next_request += 1;
@@ -133,10 +140,15 @@ impl Desktop {
                         meta,
                     },
                 );
-                cx.spawn_in(window, async move |this, cx| {
+                // The answer comes through the main window: the one the
+                // command was asked in may have closed by then.
+                let main = self.main_window;
+                cx.spawn(async move |this, cx| {
                     let result = task.await;
-                    let _ = this.update_in(cx, |this, window, cx| {
-                        this.complete(id, result, window, cx);
+                    let _ = main.update(cx, |_, window, cx| {
+                        let _ = this.update(cx, |this, cx| {
+                            this.complete(id, result, window, cx);
+                        });
                     });
                 })
                 .detach();
@@ -188,10 +200,7 @@ impl Desktop {
     ) {
         match held {
             settings_edit::Held::Same => {}
-            settings_edit::Held::Rule(id) => {
-                self.nav.focus_rule = Some((id, Instant::now()));
-                cx.notify();
-            }
+            settings_edit::Held::Rule(id) => self.show_rule(id, cx),
             settings_edit::Held::Open(name) => self.add_rule_for(&name, window, cx),
         }
     }
@@ -230,7 +239,8 @@ impl Desktop {
     pub(in crate::frontend) fn quit_when_settled(&mut self, cx: &mut Context<Self>) {
         let asked = *self.quit_asked.get_or_insert_with(Instant::now);
         let in_flight = self.awaits(&Answer::Settings);
-        let waiting = self.settings_queue.waiting();
+        // Cores just chosen for a rule are on their way there.
+        let waiting = self.settings_queue.waiting() + usize::from(self.rules.unsaved());
         match settings_edit::quit(in_flight, waiting, asked.elapsed()) {
             Quit::Wait => {}
             Quit::Now => cx.quit(),
@@ -504,6 +514,8 @@ impl Desktop {
                 HostEvent::LanguageChanged => {
                     changed = true;
                     self.restyle_monitors(cx);
+                    self.restyle_rules(cx);
+                    self.restyle_editor(cx);
                 }
                 HostEvent::Blur => {
                     self.set_control_paused(false, window, cx);
@@ -587,6 +599,7 @@ impl Desktop {
                         self.user_grouping(),
                         self.process.user_folds.clone(),
                         self.featured_filter(),
+                        self.type_grouping(),
                     )
                 });
                 let leak_filter = self.leak_filter();
@@ -611,6 +624,7 @@ impl Desktop {
                                 featured: options.11.as_ref(),
                                 users: users.as_ref(),
                                 user_folds: &options.10,
+                                type_grouping: options.12,
                                 open: false,
                             },
                         )
@@ -699,17 +713,17 @@ impl Desktop {
     }
 
     /// List data arrives through its own command/row notifications. A sample
-    /// only changes the uncached status bar on these pages. Settings also read
-    /// sensor state and live process icons for rules, so the page is drawn
-    /// again there, as on the pages that show the sample. Only a change of
-    /// sensor state, an open dialog, menu or drag, and a hidden window draw
-    /// everything.
+    /// only changes the uncached status bar on these pages; the rules window
+    /// follows every one. Only a change of sensor state, an open dialog, menu
+    /// or drag, and a hidden window draw everything.
     pub(in crate::frontend) fn notify_snapshot(
         &self,
         full: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.notify_rules(cx);
+        self.notify_editor(cx);
         let status_only = matches!(
             self.nav.page,
             Page::Services
@@ -718,8 +732,8 @@ impl Desktop {
                 | Page::Components
                 | Page::About
                 | Page::History
-        ) || (self.nav.page == Page::Settings
-            && self.held.settings.rules.is_empty());
+                | Page::Settings
+        );
         let visible = self.host.get_window("main").is_some_and(|window| {
             window.is_visible().unwrap_or(false) && !window.is_minimized().unwrap_or(false)
         });
@@ -1295,6 +1309,11 @@ impl Desktop {
                 self.process.details_hold = None;
                 self.process.treemap_hovered.take();
                 if self.nav.page != page {
+                    // The history page's list is another element than the
+                    // other pages': the one left never says the pointer left it.
+                    if page == Page::History || self.nav.page == Page::History {
+                        self.table_chrome.pointer_in_table = false;
+                    }
                     self.nav.page_epoch = self.nav.page_epoch.wrapping_add(1);
                     if self.nav.page == Page::History {
                         // Release the table's cached trend pixels and atlas tiles
@@ -1327,9 +1346,6 @@ impl Desktop {
                     .queries
                     .insert(self.nav.page, self.process.query.clone());
                 self.nav.page = page;
-                if page != Page::Components && self.overlay.color_picker.is_some() {
-                    self.close_color_picker(true, window, cx);
-                }
                 crate::memory_report::page(page);
                 self.table_chrome.table = self
                     .table_chrome
@@ -1568,6 +1584,7 @@ impl Desktop {
                     self.request(cmd, None, meta, window, cx);
                 }
             },
+            FrontendAction::TaskbarFormat(format) => self.choose_format(format, window, cx),
             FrontendAction::Dialog(kind, args) => self.open_dialog(&kind, args, window, cx),
             FrontendAction::Popup(items) => {
                 self.open_popup(items, window, cx);
@@ -2058,13 +2075,7 @@ impl Desktop {
             "historyFrom" | "historyTo" | "historySearch" | "historyReadingSearch" => {
                 self.history_input_drawn(key)
             }
-            "componentsSearch" | "taskbarOffset" => self.nav.page == Page::Components,
-            pages::components::HEX_INPUT_KEY => {
-                self.nav.page == Page::Components && self.overlay.color_picker.is_some()
-            }
-            pages::components::NAME_BOX => {
-                self.nav.page == Page::Components && self.monitors.naming.is_some()
-            }
+            "componentsSearch" => self.nav.page == Page::Components,
             _ if key.starts_with("limit-") => self.nav.page == Page::Components,
             // Settings search (`settingsSearch`), appearance boxes, proxy and rule drafts.
             _ => self.nav.page == Page::Settings,

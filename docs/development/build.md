@@ -75,6 +75,19 @@ GPUI 提供应用的 Windows manifest，声明普通权限、PerMonitorV2 DPI �
 > [!IMPORTANT]
 > 更改链接器、`RUSTFLAGS` 或工具链会触发依赖重编译。
 
+## 依赖特性对齐
+
+Cargo 按一条命令所选的包合并依赖特性。某个依赖只被其他成员要求更多特性时，`-p argus` 与 `--workspace` 会把它和所有上层依赖各编译一份，GPUI 也在其中。
+
+`node scripts/feature-sharing.mjs` 比较两者的依赖特性，不编译代码。`pnpm check` 与 CI 运行它，`pnpm verify` 在 `Cargo.toml` 或 `Cargo.lock` 有改动时运行它。
+
+检查失败时，按报告补齐缺少的特性：
+
+- `windows` 的特性写入根目录 `Cargo.toml` 的 `workspace.dependencies`。
+- 其他依赖的特性写入 `src-gpui/Cargo.toml`。`argus` 不直接使用该依赖时，也在那里声明，并注明原因。
+
+其他成员单独构建时仍可能与整个工作区不同，不在检查范围内。
+
 ## 回收旧缓存
 
 `node scripts/build-cache.mjs` 预览各目录可回收的构建单元和字节数。加 `--apply` 执行清理，可用 `--profile` 限定一个目录。
@@ -93,6 +106,8 @@ GPUI 提供应用的 Windows manifest，声明普通权限、PerMonitorV2 DPI �
 候选距上次写入满 14 天后回收。超过预算时，另按写入时间从早到晚回收其余候选。预算为软上限，按文件长度统计，硬链接等因素会影响实际释放空间。重新使用旧分支或旧工具链时可能需要重编。
 
 构建目录正在使用、缺少 Cargo 标记或锁文件时跳过。逐项取得 Cargo 的文件锁并复查候选，再移除内容未变的目录。编辑器可在编译结束后继续加载过程宏，因此保留含可执行文件或动态库的整个构建单元。工作树、开发实例副本、配置目录顶层的程序和打包文件均保留。
+
+预览还会统计本仓库各 crate（含 vendored GPUI）的历史产物，即版本或依赖变化后被取代的构建单元。目标、特性与配置相同的单元保留最近 3 份，仍被保留单元依赖的也保留，其余按上述天数与预算计入。含动态库的单元与构建脚本不计入。这一项仅供参考，`--apply` 和自动清理都不会移除它们。
 
 ## quick 构建
 

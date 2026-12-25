@@ -11,7 +11,7 @@
 - `columns` 的列定义与列偏好（`ProcessColumn`）
 - `visibility` 的系统进程筛选规则、`featured` 的关注进程匹配、`search_fold` 与 `type_ahead` 的列表搜索和直接键入，以及 `selection` 的多选（Ctrl、Shift 与全选）
 - `section_search`（设置页与组件页的分组和设置项搜索）与 `inspector`（进程检查页签与导出格式）
-- `history_series`（历史曲线分桶）与 `taskbar_layout`（任务栏监控排版）
+- `history_series`（历史曲线分桶）、`held_order`（暂停排序时历史页进程表的行序）与 `taskbar_layout`（任务栏监控排版）
 - `rate_scale`（磁盘、网络吞吐量图表的纵轴上限和单位标签）
 - `disk_health_sheet`（磁盘健康评估与多表响应式 `Sheet` 布局求解）
 - `monitor_projection`（桌面监控、任务栏监控与设备列表共用的仪表、曲线与设备键投影，以及读数在任务栏上的名称）与 `heat`（读数的偏高与严重等级及其持续判定）
@@ -41,7 +41,7 @@
 
 `model/` 另以 `RowKind::Window` 表示按应用视图中的窗口行，仅保存 `Snapshot::windows` 的下标与所属进程的下标。窗口行不代表进程，`members()`、`pid()` 与 `primary_process()` 均为空，进程操作、多选（`selection::Picks`）与详情窗格会跳过此类行。
 
-各列表的排序列是该表自己的类型（`tables/sorting.rs`）：进程页用 `ProcessColumn`，服务、启动项、连接与历史页的进程表各有一个只列出可排序列的枚举，合为 `SortColumn`。四个列表页的当前顺序集中保存在 `Sorts`，切换页面不必保存和恢复；历史页进程表的顺序只保存在偏好里。表头是否可单击排序，取决于该列在本表的排序列枚举里有没有对应项。
+各列表的排序列是该表自己的类型（`tables/sorting.rs`）：进程页用 `ProcessColumn`，服务、启动项、连接与历史页的进程表各有一个只列出可排序列的枚举，合为 `SortColumn`。四个列表页的当前顺序集中保存在 `Sorts`，切换页面不必保存和恢复；历史页进程表的顺序只保存在偏好里，暂停排序时的行序记在表格缓存中（`Places`）。表头是否可单击排序，取决于该列在本表的排序列枚举里有没有对应项。
 
 `model/timeline.rs` 以强类型 `SeriesKey` 管理曲线时间线，跳过空可选传感器的键构造，并在进程突发退出或降频采样后收缩缓冲区高水位容量。`model/sensor_layout.rs` 的 `SensorFieldMask` 仅记录出现过的传感器字段而非数值，在采样短暂缺测时保留卡片结构。`frontend/leaks.rs` 从 `Snapshot::leaks` 与过滤规则计算不可变的 `LeakAnnotations` 侧表，无泄漏或关闭检测时走零分配快速路径。
 
@@ -251,7 +251,30 @@ System Informer 使用 Windows 签名，未启用签名查询时按 Microsoft �
 
 进程优先级与核心共用一个子菜单。`menus/tabs.rs` 按所有页签中最宽和最高的内容确定面板位置，切换时保留页签栏的位置，面板高度随当前选项数变化。单选、应用组与多选共用 `Desktop::batch_items` 生成的选项。
 
+“CPU 核心”页签由 `frontend/cores.rs` 生成，首项是不可选中的核心条，按指针所在的选项预览核心。处理器的划分、快捷选项、编号解析与对话框的选择规则在 `argus-view-logic` 的 `cores` 模块，不依赖界面库。`dialogs/core_picker.rs` 只负责绘制与输入，`dialogs/core_change.rs` 提交更改、比较回读结果并提供撤销。规则窗口与该对话框共用核心图，由 `CoreHost` 区分所在的窗口。
+
+进程列表的“CPU 核心”列与详细信息面板读取采样结果中的 `core_limits`，不另外查询进程。`cores/reading.rs` 比较各进程的限制并计算单元格内核心条的几何：以整设备像素分配每格的宽度，线程过多时改为每核或每几个核心一格，同一格只有部分线程可用时标为 `Lit::Part`。整条核心条由一个 `canvas` 绘制，不为每格创建元素。
+
 菜单及其子菜单关闭时直接消失，不播放退出动画；菜单打开期间，表格与控件的悬停提示都不显示。
+
+### 规则窗口
+
+`frontend/rules.rs` 管理独立的规则窗口，`rules/` 下的 `list`、`editor` 与 `programs` 分别绘制规则列表、编辑区与可添加的程序。可选程序的排序与筛选、核心选择与规则之间的换算在 `argus-view-logic` 的 `rules` 模块。
+
+- 状态保存在 `Desktop` 的 `rules` 中，窗口的视图只负责绘制；文本框属于该窗口，窗口关闭时一并释放。
+- 命令一律经主窗口发出（`in_main`），窗口提前关闭时仍能收到回复。规则窗口绘制时也读取 `Desktop`，因此 `Desktop` 以 `App::keep_in_window` 固定在主窗口中更新；否则 GPUI 会改用最后绘制它的窗口，后台任务随该窗口关闭而终止。
+- 连续选择核心时合并为一次保存，停止操作 400 ms 后写入；切换规则、关闭窗口与退出前先写入尚未保存的选择。
+- 每次采样只通知该窗口重绘，不影响主窗口的缓存区域；主题、语言与界面缩放变化时同步更新该窗口。
+
+### 监控的编辑窗口
+
+`frontend/monitor_editor.rs` 管理桌面监控与任务栏监控共用的编辑窗口，命令的发出、重绘通知与窗口关闭的处理与规则窗口相同，状态保存在 `Desktop` 的 `editor` 中。各部分在 `monitor_editor/` 下：
+
+- `stage`：预览。绘制与监控自身共用同一函数（`monitors/desk` 与 `shell::taskbar_preview`），预览区域的位置与大小只取决于窗口，不随设置改变。背景只是绘制的示意，不读取桌面。
+- `content`：设备列表。`option_rows` 给出的选项按 `desk_blocks::block_key` 归并为设备，与桌面监控的分块一致；`names` 为展开的设备准备名称输入框，未在输入时与已保存的名称保持同步。
+- `look`、`bar`：桌面监控与任务栏监控的外观及窗口、位置；`font`、`offset`、`value_format` 与 `color_picker` 为其中较大的控件。
+
+组件页的监控卡片（`pages/components/monitors.rs`）绘制同一预览的一部分。编辑窗口中的设置在该文件的 `DESKTOP` 与 `TASKBAR` 两张表中登记所在的标签页，组件页的搜索据此列出结果；编辑窗口新增设置时，在表中增加一项。
 
 ## 区域绘制与曲线
 
