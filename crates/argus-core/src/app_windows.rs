@@ -984,9 +984,10 @@ mod tests {
         CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetForegroundWindow,
         GetMessageW, GetWindowThreadProcessId, HWND_BOTTOM, HWND_TOPMOST, IsWindow, MSG, PM_REMOVE,
         PeekMessageW, PostThreadMessageW, RegisterClassW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-        SetWindowPos, TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WM_QUIT, WNDCLASSW,
-        WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
-        WS_EX_TRANSPARENT, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_VISIBLE,
+        SWP_NOZORDER, SWP_SHOWWINDOW, SetWindowPos, TranslateMessage, WINDOW_EX_STYLE,
+        WINDOW_STYLE, WM_QUIT, WNDCLASSW, WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
+        WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_OVERLAPPEDWINDOW, WS_POPUP,
+        WS_VISIBLE,
     };
     use windows::core::{PCWSTR, w};
 
@@ -1097,6 +1098,21 @@ mod tests {
         unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
     }
 
+    /// Registers the class of the test windows. Every test that creates one calls this, directly
+    /// or through `spawn_window_thread`: the tests run in any order, or alone.
+    fn register_test_class() {
+        static CLASS: OnceLock<()> = OnceLock::new();
+        CLASS.get_or_init(|| unsafe {
+            let wc = WNDCLASSW {
+                lpfnWndProc: Some(test_wndproc),
+                hInstance: GetModuleHandleW(None).unwrap().into(),
+                lpszClassName: w!("ArgusTestAppWindow"),
+                ..Default::default()
+            };
+            assert_ne!(RegisterClassW(&wc), 0, "register the test window class");
+        });
+    }
+
     fn spawn_window_thread(
         desktop: usize,
         ex_style: WINDOW_EX_STYLE,
@@ -1105,17 +1121,8 @@ mod tests {
         let (ready_tx, ready_rx) = mpsc::channel();
         let handle = std::thread::spawn(move || unsafe {
             enter_isolated_desktop(desktop);
-            static CLASS: OnceLock<()> = OnceLock::new();
+            register_test_class();
             let hinstance = GetModuleHandleW(None).unwrap();
-            CLASS.get_or_init(|| {
-                let wc = WNDCLASSW {
-                    lpfnWndProc: Some(test_wndproc),
-                    hInstance: hinstance.into(),
-                    lpszClassName: w!("ArgusTestAppWindow"),
-                    ..Default::default()
-                };
-                let _ = RegisterClassW(&wc);
-            });
             let hwnd = CreateWindowExW(
                 ex_style,
                 w!("ArgusTestAppWindow"),
@@ -1131,6 +1138,20 @@ mod tests {
                 None,
             )
             .expect("create test window");
+            // A program started hidden, as a script starts the tests, has
+            // that applied to the first window it creates.
+            if style.contains(WS_VISIBLE) {
+                SetWindowPos(
+                    hwnd,
+                    None,
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW,
+                )
+                .expect("show test window");
+            }
             let mut msg = MSG::default();
             while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
                 let _ = TranslateMessage(&msg);
@@ -1943,6 +1964,7 @@ mod tests {
                 let (done_tx, done_rx) = mpsc::channel::<()>();
                 let join = std::thread::spawn(move || unsafe {
                     enter_isolated_desktop(desktop);
+                    register_test_class();
                     let hinstance = GetModuleHandleW(None).unwrap();
                     let hwnd = CreateWindowExW(
                         ex,

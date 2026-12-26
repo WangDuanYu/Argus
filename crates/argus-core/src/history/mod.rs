@@ -46,11 +46,13 @@ mod events;
 pub use events::{HistoryEvent, HistoryEvents, HistoryTop, ResourceKind, events};
 mod options;
 pub use options::*;
+mod marker;
+mod publication;
+pub(crate) use marker::owned_directory;
 mod directory;
-pub(crate) use directory::owned_directory;
 pub use directory::{prepare_directory, remove_directory, select_directory, validate_directory};
 mod maintenance;
-pub use maintenance::{maintain, maintain_at, maintain_until};
+pub use maintenance::{maintain, maintain_at};
 mod migration;
 pub use migration::{Moved, move_records};
 mod standard_access;
@@ -93,9 +95,6 @@ pub use recorder::{HistoryRecorder, recent_memory, recent_size};
 pub use series::{Column, HistorySeries, SERIES_BUCKETS_MS, plot_series, series};
 pub use table::{HistoryTable, TableProcess, TableSort, table, table_sorted, tables_of_pid};
 pub use usage::{Breakdown, HistoryEstimate, HistoryUsage, usage, usage_with};
-#[cfg(feature = "seal-breakdown")]
-#[doc(hidden)]
-pub use writer::{reset_seal_breakdown, seal_breakdown, stage_marks, worker_phase};
 
 // The parts share their items with one another and with the modules above
 // (`use super::*`) through this module.

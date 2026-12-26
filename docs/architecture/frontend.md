@@ -7,18 +7,23 @@
 界面中不依赖 GPUI、操作系统接口及 `argus-app` 的逻辑集中在 [`crates/argus-view-logic`](../../crates/argus-view-logic)，包括：
 
 - `model/`（`app_keys`、`core_grid`、`process_rows`、`process_tree`、`sensor_layout`、`timeline`、`user_groups`）
-- `collation`、`fonts`、`gpu_usage`、`prefs`、`units`、`update_notice`、`regional`
+- `collation`、`fonts`、`gpu_usage`、`prefs`、`update_notice`、`regional`，以及 `units` 的带单位数值（容量、速率、功耗与时长）
 - `columns` 的列定义与列偏好（`ProcessColumn`）
 - `visibility` 的系统进程筛选规则、`featured` 的关注进程匹配、`search_fold` 与 `type_ahead` 的列表搜索和直接键入，以及 `selection` 的多选（Ctrl、Shift 与全选）
+- `name_marks`（进程名称后的标记）与 `signatures`（数字签名的说明文字）
+- `cores`（处理器的核心与缓存分组，供核心选择使用）与 `rules`（规则窗口的可选程序与核心）
 - `section_search`（设置页与组件页的分组和设置项搜索）与 `inspector`（进程检查页签与导出格式）
 - `history_series`（历史曲线分桶）、`held_order`（暂停排序时历史页进程表的行序）与 `taskbar_layout`（任务栏监控排版）
 - `rate_scale`（磁盘、网络吞吐量图表的纵轴上限和单位标签）
-- `disk_health_sheet`（磁盘健康评估与多表响应式 `Sheet` 布局求解）
+- `disk_health_sheet`（磁盘健康评估、介质与总线名称，以及多表响应式 `Sheet` 布局求解）
 - `monitor_projection`（桌面监控、任务栏监控与设备列表共用的仪表、曲线与设备键投影，以及读数在任务栏上的名称）与 `heat`（读数的偏高与严重等级及其持续判定）
+- `desk_blocks`（桌面监控的磁贴与矩阵各显示哪些读数、如何分配宽度）与 `treemap`（分布视图的矩形排布）
 - `reading_card`（悬停读数卡片的数据与前 5 名应用聚合）与 `sensor_gap`（内核传感器缺失原因与引导动作）
 - `value_format`（任务栏监控的数值格式：预设，按格式写出的占比、温度与速率，以及数值平滑所用的最近几次采样）
 - `page`（窗口的九个页面 `Page`：导航顺序，以及偏好、文案键与测试控制使用的名称）
 - `views`（页面内的选择：进程与连接的视图、CPU 图表的模式、设备的概览与详情页，以及各自保存的名称）
+- `hardware_report`（硬件支持报告的内容）与 `report_text`（硬件与系统文字写入报告前的处理）
+- `plugins`（语言插件核对所用的英文文案与可翻译范围）
 - `catalog::register` 界面文案目录注册
 
 平台相关能力通过注入端口接入：
@@ -27,7 +32,7 @@
 - `src-gpui/src/platform/regional.rs` 实现 `RegionalFormatProvider`。
 - `crates/argus-app/src/preferences.rs` 的 `FilePreferenceStore` 实现 `PreferenceStore`。
 
-`src-gpui` 在原路径保留同名模块，只重新导出其中的项，调用方的写法不变。需要 GPUI 或 DirectWrite 的部分留在 `src-gpui`：列对话框、筛选规则编辑、任务栏监控的 `Painter` 与 `catalog::set_locale`。
+`src-gpui` 中的 `model`、`units` 等同名模块只重新导出其中的项，其余模块由调用方直接引用 `argus_view_logic`。需要 GPUI 或 DirectWrite 的部分留在 `src-gpui`：列对话框、筛选规则编辑、任务栏监控的 `Painter` 与 `catalog::set_locale`。
 
 该 crate 不依赖 `gpui` 与 `gpui_kit`。改动其中的逻辑后，用 `cargo test -p argus-view-logic` 运行测试，只需重编这一个 crate（耗时见[构建与缓存](../development/build.md)）。
 
@@ -122,11 +127,11 @@ System Informer 使用 Windows 签名，未启用签名查询时按 Microsoft �
 
 ### 隐藏设备的标识
 
-`perfHiddenDevices` 与 `perfHiddenDeviceNames` 中的标识由 `argus-view-logic` 中 `monitor_projection::stable_key`（由 `performance/rail.rs` 重导出）生成：
+`perfHiddenDevices`、`perfHiddenDeviceNames` 与 `perfDeviceOrder` 中的标识由 `argus-view-logic` 的 `monitor_projection` 生成。每种设备有自己的函数：`disk_key`、`nic_key`、`gpu_key`、`npu_key` 与 `battery_key`，由 `performance/rail.rs` 重导出。标识的组成如下：
 
 - **磁盘**：总线、型号与容量。
 - **网络适配器**：适配器型号与连接名称。
-- **显卡**：名称。
+- **显卡与 NPU**：名称。
 - **电池**：名称与序列号。
 
 标识相同的设备按列表顺序追加序号。磁盘编号和适配器 LUID 随插拔顺序与重启变化，不用作标识。
@@ -259,7 +264,7 @@ System Informer 使用 Windows 签名，未启用签名查询时按 Microsoft �
 
 ### 规则窗口
 
-`frontend/rules.rs` 管理独立的规则窗口，`rules/` 下的 `list`、`editor` 与 `programs` 分别绘制规则列表、编辑区与可添加的程序。可选程序的排序与筛选、核心选择与规则之间的换算在 `argus-view-logic` 的 `rules` 模块。
+`frontend/rules.rs` 管理独立的规则窗口，`rules/` 下的 `list`、`editor` 与 `programs` 分别绘制规则列表、编辑区与可添加的程序。可选程序的排序与筛选、核心选择与规则之间的换算在 `argus-view-logic` 的 `rules` 模块。窗口由 `tool_window.rs` 打开，与监控的编辑窗口共用：按界面缩放与屏幕确定大小和位置，并记录创建失败。
 
 - 状态保存在 `Desktop` 的 `rules` 中，窗口的视图只负责绘制；文本框属于该窗口，窗口关闭时一并释放。
 - 命令一律经主窗口发出（`in_main`），窗口提前关闭时仍能收到回复。规则窗口绘制时也读取 `Desktop`，因此 `Desktop` 以 `App::keep_in_window` 固定在主窗口中更新；否则 GPUI 会改用最后绘制它的窗口，后台任务随该窗口关闭而终止。

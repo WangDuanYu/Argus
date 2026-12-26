@@ -138,6 +138,10 @@ test("a frontend file runs its step files; one no rule names runs localization",
   assert(stepFilesFor("src-gpui/src/shell/taskbar/parts.rs").includes("taskbar-overflow"));
   assert(stepFilesFor("src-gpui/src/shell/taskbar/input.rs").includes("taskbar-detail"));
   assert(stepFilesFor("src-gpui/src/shell/taskbar/flags.rs").includes("monitors"));
+  // What the taskbar monitor and the tray icon both draw with.
+  assert(stepFilesFor("src-gpui/src/shell/pixels.rs").includes("taskbar-format"));
+  assert(stepFilesFor("src-gpui/src/shell/pixels.rs").includes("tray-icon"));
+  assert.deepEqual(stepFilesFor("src-gpui/src/shell/taskbar/geometry.rs"), stepFilesFor("src-gpui/src/shell/taskbar.rs"));
   assert(stepFilesFor("src-gpui/src/shell/taskbar_draw/masks.rs").includes("taskbar-format"));
   assert.deepEqual(stepFilesFor("src-gpui/src/frontend/monitor_editor/color_picker.rs"), ["monitors", "desk-looks", "taskbar-font"]);
   assert.deepEqual(stepFilesFor("src-gpui/src/frontend/sensor_hint.rs"), ["cpu-cores", "sensor-metrics", "taskbar-detail", "taskbar-format"]);
@@ -180,8 +184,9 @@ test("the interface's logic outside GPUI runs the step files of the module that 
   assert.deepEqual(stepFilesFor("src-gpui/src/frontend/process_types.rs"), ["process-type-groups"]);
   assert.deepEqual(
     stepFilesFor("crates/argus-view-logic/src/model/process_rows.rs"),
-    ["process-groups", "process-facts", "process-counters", "power-columns", "process-window-rows", "process-search-command-line", "process-type-groups"],
+    ["process-groups", "process-facts", "process-counters", "power-columns", "process-window-rows", "process-search-command-line", "process-type-groups", "process-app-marker"],
   );
+  assert.deepEqual(stepFilesFor("crates/argus-view-logic/src/model.rs"), ["localization", "process-app-marker"]);
   assert.deepEqual(stepFilesFor("crates/argus-view-logic/src/model/sensor_layout.rs"), ["performance-menus", "cpu-cores"]);
   assert.deepEqual(stepFilesFor("crates/argus-view-logic/src/model/timeline.rs"), ["performance-menus", "desk-live"]);
   assert.deepEqual(stepFilesFor("crates/argus-view-logic/src/future_logic.rs"), ["localization"]);
@@ -189,6 +194,12 @@ test("the interface's logic outside GPUI runs the step files of the module that 
     stepFilesFor("crates/argus-view-logic/src/disk_health_sheet.rs"),
     ["disk-details-layout", "disk-details-held", "disk-counters-unavailable"],
   );
+});
+
+test("a helper that several build scripts share checks the whole workspace", () => {
+  const checks = plan(["build-support/packed-text.rs"]).checks;
+  assert.deepEqual(checks.map((check) => check.name), ["rustfmt", "clippy", "portable clippy", "rust tests"]);
+  assert.ok(checks.find((check) => check.name === "rust tests").args.includes("--workspace"));
 });
 
 test("the lock file checks the whole workspace and the notices", () => {
